@@ -16,6 +16,8 @@ enum Perspective {
 
 model Place {
   id            String          @id @default(uuid())
+  userId        String
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   name          String
   lat           Float
   lng           Float
@@ -29,6 +31,8 @@ model Place {
   checklist     ChecklistItem[]
   foodList      FoodItem[]
   photos        Photo[]
+
+  @@index([userId])
 }
 
 model ChecklistItem {
@@ -69,6 +73,7 @@ model User {
   displayName  String
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+  places       Place[]
 }
 
 model RequestLog {

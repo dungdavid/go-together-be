@@ -53,20 +53,21 @@ function randomInRange(min: number, max: number, seed: number): number {
   return min + fraction * (max - min);
 }
 
-async function createTestUser(): Promise<void> {
+async function createTestUser(): Promise<{ id: string }> {
   const existing = await prisma.user.findUnique({ where: { username: TEST_USERNAME } });
   if (existing) {
     console.log(`Test account already exists: ${TEST_USERNAME}`);
-    return;
+    return existing;
   }
   const passwordHash = await bcrypt.hash(TEST_PASSWORD, 10);
-  await prisma.user.create({
+  const user = await prisma.user.create({
     data: { username: TEST_USERNAME, displayName: TEST_DISPLAY_NAME, passwordHash },
   });
   console.log(`Created test account: ${TEST_USERNAME} / ${TEST_PASSWORD}`);
+  return user;
 }
 
-async function createTestPlaces(): Promise<void> {
+async function createTestPlaces(userId: string): Promise<void> {
   for (let i = 1; i <= PLACE_COUNT; i += 1) {
     const id = `test-place-${i}`;
     const existing = await prisma.place.findUnique({ where: { id } });
@@ -81,6 +82,7 @@ async function createTestPlaces(): Promise<void> {
     await prisma.place.create({
       data: {
         id,
+        userId,
         name: `Địa điểm test #${i}`,
         lat,
         lng,
@@ -114,8 +116,8 @@ async function createTestPlaces(): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  await createTestUser();
-  await createTestPlaces();
+  const testUser = await createTestUser();
+  await createTestPlaces(testUser.id);
   console.log(`Done. Login with username="${TEST_USERNAME}" password="${TEST_PASSWORD}".`);
 }
 

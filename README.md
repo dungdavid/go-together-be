@@ -1,6 +1,6 @@
 # Go Together — Backend
 
-NestJS + PostgreSQL (Neon) + Prisma API for a personal travel-journal app: save places you've visited, keep a per-place checklist, log the food you ate, and attach photos — all on a Leaflet-ready map. Single user, no account scoping on data yet (see [Authentication](#authentication)).
+NestJS + PostgreSQL (Neon) + Prisma API for a personal travel-journal app: save places you've visited, keep a per-place checklist, log the food you ate, and attach photos — all on a Leaflet-ready map. Places are owned per-account (see [Authentication](#authentication)).
 
 ## Tech stack
 
@@ -33,8 +33,8 @@ npm run start:dev      # http://localhost:3000
 ### Seeding data
 
 ```bash
-npm run db:seed            # 6 curated demo places (matches the frontend's mock data)
-npm run db:seed:test-data  # 1 login-ready test account + 50 generated places for load/pagination testing
+npm run db:seed            # demo account (demo / Demo1234!) + 6 curated demo places (matches the frontend's mock data)
+npm run db:seed:test-data  # test account (testuser / Test1234!) + 50 generated places for load/pagination testing
 ```
 
 Both scripts are idempotent — safe to re-run.
@@ -52,7 +52,7 @@ Both scripts are idempotent — safe to re-run.
 
 ## API overview
 
-All endpoints are unauthenticated except `GET /auth/me`. CORS is open and there is no rate limiting — both deliberate for this phase.
+CORS is open and there is no rate limiting — both deliberate for this phase. Endpoints marked **auth** below require `Authorization: Bearer <accessToken>`.
 
 ### Auth
 
@@ -65,23 +65,24 @@ All endpoints are unauthenticated except `GET /auth/me`. CORS is open and there 
 
 ### Places
 
-| Method | Path | Notes |
-|---|---|---|
-| GET | `/places` | Each place includes nested `checklist`, `foodList`, `photos`. |
-| GET | `/places/:id` | Same nested shape as above. |
-| POST | `/places` | `{ name, lat, lng, region?, visitedAt?, coverPhotoUrl?, notes?, perspective? }` |
-| PATCH | `/places/:id` | Partial update of the same fields. |
-| DELETE | `/places/:id` | Cascades to the place's checklist items, food items, and photos. |
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| GET | `/places` | ✅ | Paginated list of the **caller's own** places. Query: `page` (default `1`), `limit` (default `20`, max `100`), `perspective?` (`shared`/`partnerA`/`partnerB`). Returns `{ data: Place[], meta: { page, limit, total, totalPages } }`. Each place includes nested `checklist`, `foodList`, `photos`. |
+| GET | `/places/stats` | ✅ | Summary of the caller's places: `{ perspective: { shared, partnerA, partnerB }, region: [{ region, count }] }`. |
+| GET | `/places/:id` | — | Same nested shape as the list endpoint's items. Public — not scoped to a user. |
+| POST | `/places` | ✅ | `{ name, lat, lng, region?, visitedAt?, coverPhotoUrl?, notes?, perspective? }`. Owner is taken from the token. |
+| PATCH | `/places/:id` | ✅ | Partial update of the same fields. Caller must own the place (`403` otherwise). |
+| DELETE | `/places/:id` | ✅ | Caller must own the place (`403` otherwise). Cascades to the place's checklist items, food items, and photos. |
 
 ### Checklist items, food items, photos
 
-Each is scoped to a place for creation/listing, and addressed directly by id for updates/deletes:
+Each is scoped to a place for creation/listing, and addressed directly by id for updates/deletes. Listing stays public; creating/updating/deleting requires auth and ownership of the parent place (`403` if the place belongs to another user):
 
-| Resource | Create / List | Update / Delete |
-|---|---|---|
-| Checklist item | `POST`/`GET /places/:placeId/checklist-items` | `PATCH`/`DELETE /checklist-items/:id` |
-| Food item | `POST`/`GET /places/:placeId/food-items` | `PATCH`/`DELETE /food-items/:id` |
-| Photo | `POST`/`GET /places/:placeId/photos` | `PATCH`/`DELETE /photos/:id` |
+| Resource | List (public) | Create (auth) | Update / Delete (auth) |
+|---|---|---|---|
+| Checklist item | `GET /places/:placeId/checklist-items` | `POST /places/:placeId/checklist-items` | `PATCH`/`DELETE /checklist-items/:id` |
+| Food item | `GET /places/:placeId/food-items` | `POST /places/:placeId/food-items` | `PATCH`/`DELETE /food-items/:id` |
+| Photo | `GET /places/:placeId/photos` | `POST /places/:placeId/photos` | `PATCH`/`DELETE /photos/:id` |
 
 #### Photo uploads
 
@@ -97,7 +98,7 @@ See [`prisma/schema.prisma`](prisma/schema.prisma). Field names (`lat`/`lng`, `v
 
 ## Authentication
 
-`AuthModule` provides register/login/`me` with JWT access tokens (`JwtAuthGuard` + `@CurrentUser()` decorator). Place/ChecklistItem/FoodItem/Photo data is **not** scoped to a user yet — any authenticated or unauthenticated caller can read and write all of it. Adding per-user ownership (a `userId` on `Place`, guards on the CRUD controllers) is a deliberately separate, not-yet-done piece of work.
+`AuthModule` provides register/login/`me` with JWT access tokens (`JwtAuthGuard` + `@CurrentUser()` decorator). `Place` has a required `userId` owner; writes to a place (and to its checklist items/food items/photos) require the caller to own it, enforced by `PlacesService.assertOwner()` (throws `403` on mismatch, `404` if the place doesn't exist). `GET /places` is scoped to the caller's own places; `GET /places/:id` and the nested list endpoints stay public and unscoped by design (shareable by id, no ownership check).
 
 ## Deployment (Vercel)
 

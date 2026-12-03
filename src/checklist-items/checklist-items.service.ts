@@ -12,8 +12,8 @@ export class ChecklistItemsService {
     private readonly placesService: PlacesService,
   ) {}
 
-  async create(placeId: string, dto: CreateChecklistItemDto): Promise<ChecklistItem> {
-    await this.placesService.findOne(placeId);
+  async create(placeId: string, dto: CreateChecklistItemDto, userId: string): Promise<ChecklistItem> {
+    await this.placesService.assertOwner(placeId, userId);
     return this.prisma.checklistItem.create({ data: { placeId, label: dto.label } });
   }
 
@@ -30,13 +30,15 @@ export class ChecklistItemsService {
     return item;
   }
 
-  async update(id: string, dto: UpdateChecklistItemDto): Promise<ChecklistItem> {
-    await this.findOne(id);
+  async update(id: string, dto: UpdateChecklistItemDto, userId: string): Promise<ChecklistItem> {
+    const item = await this.findOne(id);
+    await this.placesService.assertOwner(item.placeId, userId);
     return this.prisma.checklistItem.update({ where: { id }, data: dto });
   }
 
-  async remove(id: string): Promise<void> {
-    await this.findOne(id);
+  async remove(id: string, userId: string): Promise<void> {
+    const item = await this.findOne(id);
+    await this.placesService.assertOwner(item.placeId, userId);
     await this.prisma.checklistItem.delete({ where: { id } });
   }
 }

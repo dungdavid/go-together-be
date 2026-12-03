@@ -1,6 +1,11 @@
 import { PrismaClient, Perspective } from '@prisma/client';
+import * as bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
+
+const DEMO_USERNAME = 'demo';
+const DEMO_PASSWORD = 'Demo1234!';
+const DEMO_DISPLAY_NAME = 'Demo User';
 
 interface SeedChecklistItem {
   label: string;
@@ -177,12 +182,28 @@ const places: SeedPlace[] = [
   },
 ];
 
+async function getOrCreateDemoUser(): Promise<{ id: string }> {
+  const existing = await prisma.user.findUnique({ where: { username: DEMO_USERNAME } });
+  if (existing) {
+    return existing;
+  }
+  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
+  const user = await prisma.user.create({
+    data: { username: DEMO_USERNAME, displayName: DEMO_DISPLAY_NAME, passwordHash },
+  });
+  console.log(`Created demo account: ${DEMO_USERNAME} / ${DEMO_PASSWORD}`);
+  return user;
+}
+
 async function main(): Promise<void> {
+  const demoUser = await getOrCreateDemoUser();
+
   for (const place of places) {
     await prisma.place.upsert({
       where: { id: place.id },
       create: {
         id: place.id,
+        userId: demoUser.id,
         name: place.name,
         lat: place.lat,
         lng: place.lng,

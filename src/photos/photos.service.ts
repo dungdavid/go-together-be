@@ -12,8 +12,8 @@ export class PhotosService {
     private readonly placesService: PlacesService,
   ) {}
 
-  async create(placeId: string, dto: CreatePhotoDto): Promise<Photo> {
-    await this.placesService.findOne(placeId);
+  async create(placeId: string, dto: CreatePhotoDto, userId: string): Promise<Photo> {
+    await this.placesService.assertOwner(placeId, userId);
     return this.prisma.photo.create({ data: { placeId, url: dto.url, caption: dto.caption } });
   }
 
@@ -30,13 +30,15 @@ export class PhotosService {
     return photo;
   }
 
-  async update(id: string, dto: UpdatePhotoDto): Promise<Photo> {
-    await this.findOne(id);
+  async update(id: string, dto: UpdatePhotoDto, userId: string): Promise<Photo> {
+    const photo = await this.findOne(id);
+    await this.placesService.assertOwner(photo.placeId, userId);
     return this.prisma.photo.update({ where: { id }, data: dto });
   }
 
-  async remove(id: string): Promise<void> {
-    await this.findOne(id);
+  async remove(id: string, userId: string): Promise<void> {
+    const photo = await this.findOne(id);
+    await this.placesService.assertOwner(photo.placeId, userId);
     await this.prisma.photo.delete({ where: { id } });
   }
 }

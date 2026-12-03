@@ -1,15 +1,22 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { FoodItem } from '@prisma/client';
 import { FoodItemsService } from './food-items.service';
 import { CreateFoodItemDto } from './dto/create-food-item.dto';
+import { JwtAuthGuard, JwtPayload } from '../auth/jwt-auth.guard';
+import { CurrentUser } from '../auth/current-user.decorator';
 
 @Controller('places/:placeId/food-items')
 export class PlacesFoodItemsController {
   constructor(private readonly foodItemsService: FoodItemsService) {}
 
   @Post()
-  create(@Param('placeId') placeId: string, @Body() dto: CreateFoodItemDto): Promise<FoodItem> {
-    return this.foodItemsService.create(placeId, dto);
+  @UseGuards(JwtAuthGuard)
+  create(
+    @Param('placeId') placeId: string,
+    @Body() dto: CreateFoodItemDto,
+    @CurrentUser() currentUser: JwtPayload,
+  ): Promise<FoodItem> {
+    return this.foodItemsService.create(placeId, dto, currentUser.sub);
   }
 
   @Get()

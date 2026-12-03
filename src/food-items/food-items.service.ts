@@ -12,8 +12,8 @@ export class FoodItemsService {
     private readonly placesService: PlacesService,
   ) {}
 
-  async create(placeId: string, dto: CreateFoodItemDto): Promise<FoodItem> {
-    await this.placesService.findOne(placeId);
+  async create(placeId: string, dto: CreateFoodItemDto, userId: string): Promise<FoodItem> {
+    await this.placesService.assertOwner(placeId, userId);
     return this.prisma.foodItem.create({
       data: { placeId, name: dto.name, notes: dto.notes, rating: dto.rating, photoUrl: dto.photoUrl },
     });
@@ -32,13 +32,15 @@ export class FoodItemsService {
     return item;
   }
 
-  async update(id: string, dto: UpdateFoodItemDto): Promise<FoodItem> {
-    await this.findOne(id);
+  async update(id: string, dto: UpdateFoodItemDto, userId: string): Promise<FoodItem> {
+    const item = await this.findOne(id);
+    await this.placesService.assertOwner(item.placeId, userId);
     return this.prisma.foodItem.update({ where: { id }, data: dto });
   }
 
-  async remove(id: string): Promise<void> {
-    await this.findOne(id);
+  async remove(id: string, userId: string): Promise<void> {
+    const item = await this.findOne(id);
+    await this.placesService.assertOwner(item.placeId, userId);
     await this.prisma.foodItem.delete({ where: { id } });
   }
 }
