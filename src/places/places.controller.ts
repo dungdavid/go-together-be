@@ -6,7 +6,7 @@ import { ListPlacesQueryDto } from './dto/list-places-query.dto';
 import { PlaceWithRelations } from './place-with-relations';
 import { PaginatedResult } from './paginated-result';
 import { PlaceStats } from './place-stats';
-import { JwtAuthGuard, JwtPayload } from '../auth/jwt-auth.guard';
+import { JwtAuthGuard, OptionalJwtAuthGuard, JwtPayload } from '../auth/jwt-auth.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
 
 @Controller('places')
@@ -14,12 +14,12 @@ export class PlacesController {
   constructor(private readonly placesService: PlacesService) {}
 
   @Get()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(OptionalJwtAuthGuard)
   findAll(
     @Query() query: ListPlacesQueryDto,
-    @CurrentUser() currentUser: JwtPayload,
+    @CurrentUser() currentUser?: JwtPayload,
   ): Promise<PaginatedResult<PlaceWithRelations>> {
-    return this.placesService.findAllForUser(currentUser.sub, query);
+    return this.placesService.findAllForUser(currentUser?.sub, query);
   }
 
   @Get('stats')
@@ -29,8 +29,9 @@ export class PlacesController {
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string): Promise<PlaceWithRelations> {
-    return this.placesService.findOne(id);
+  @UseGuards(OptionalJwtAuthGuard)
+  findOne(@Param('id') id: string, @CurrentUser() currentUser?: JwtPayload): Promise<PlaceWithRelations> {
+    return this.placesService.findOneForViewer(id, currentUser?.sub);
   }
 
   @Post()

@@ -17,8 +17,8 @@ export class ChecklistItemsService {
     return this.prisma.checklistItem.create({ data: { placeId, label: dto.label } });
   }
 
-  async findAllForPlace(placeId: string): Promise<ChecklistItem[]> {
-    await this.placesService.findOne(placeId);
+  async findAllForPlace(placeId: string, viewerId?: string): Promise<ChecklistItem[]> {
+    await this.placesService.findOneForViewer(placeId, viewerId);
     return this.prisma.checklistItem.findMany({ where: { placeId } });
   }
 

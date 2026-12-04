@@ -22,17 +22,23 @@ export class PlacesService {
         region: dto.region,
         visitedAt: dto.visitedAt ? new Date(dto.visitedAt) : undefined,
         coverPhotoUrl: dto.coverPhotoUrl,
+        coverPhotoPosition: dto.coverPhotoPosition,
         notes: dto.notes,
         perspective: dto.perspective,
+        privacy: dto.privacy,
       },
       ...placeWithRelationsArgs,
     });
   }
 
-  async findAllForUser(userId: string, query: ListPlacesQueryDto): Promise<PaginatedResult<PlaceWithRelations>> {
+  async findAllForUser(
+    userId: string | undefined,
+    query: ListPlacesQueryDto,
+  ): Promise<PaginatedResult<PlaceWithRelations>> {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
-    const where = { userId, ...(query.perspective ? { perspective: query.perspective } : {}) };
+    const ownershipFilter = userId ? { userId } : { privacy: 'public' as const };
+    const where = { ...ownershipFilter, ...(query.perspective ? { perspective: query.perspective } : {}) };
 
     const [data, total] = await Promise.all([
       this.prisma.place.findMany({
@@ -81,6 +87,14 @@ export class PlacesService {
     return place;
   }
 
+  async findOneForViewer(id: string, viewerId?: string): Promise<PlaceWithRelations> {
+    const place = await this.findOne(id);
+    if (place.privacy === 'private' && place.userId !== viewerId) {
+      throw new NotFoundException(`Place #${id} not found`);
+    }
+    return place;
+  }
+
   async assertOwner(placeId: string, userId: string): Promise<PlaceWithRelations> {
     const place = await this.findOne(placeId);
     if (place.userId !== userId) {
@@ -100,8 +114,10 @@ export class PlacesService {
         region: dto.region,
         visitedAt: dto.visitedAt ? new Date(dto.visitedAt) : undefined,
         coverPhotoUrl: dto.coverPhotoUrl,
+        coverPhotoPosition: dto.coverPhotoPosition,
         notes: dto.notes,
         perspective: dto.perspective,
+        privacy: dto.privacy,
       },
       ...placeWithRelationsArgs,
     });

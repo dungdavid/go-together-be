@@ -19,8 +19,8 @@ export class FoodItemsService {
     });
   }
 
-  async findAllForPlace(placeId: string): Promise<FoodItem[]> {
-    await this.placesService.findOne(placeId);
+  async findAllForPlace(placeId: string, viewerId?: string): Promise<FoodItem[]> {
+    await this.placesService.findOneForViewer(placeId, viewerId);
     return this.prisma.foodItem.findMany({ where: { placeId } });
   }
 

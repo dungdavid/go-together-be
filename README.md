@@ -58,7 +58,7 @@ CORS is open and there is no rate limiting — both deliberate for this phase. E
 
 | Method | Path | Body | Notes |
 |---|---|---|---|
-| POST | `/auth/register` | `{ username, displayName, password }` | Returns `{ accessToken, user }`. |
+| POST | `/auth/register` | `{ username, displayName, password, maritalStatus?, partnerId? }` | `maritalStatus` is `single`/`in_relationship`/`married`. `partnerId` must reference an existing user's `id` (`404` if not). Both optional. Returns `{ accessToken, user }`. |
 | POST | `/auth/login` | `{ username, password }` | Returns `{ accessToken, user }`. |
 | GET | `/auth/me` | — | Requires `Authorization: Bearer <accessToken>`. |
 | GET | `/auth/check-username?username=` | — | `{ available: boolean }`. |
@@ -67,18 +67,27 @@ CORS is open and there is no rate limiting — both deliberate for this phase. E
 
 | Method | Path | Auth | Notes |
 |---|---|---|---|
-| GET | `/places` | ✅ | Paginated list of the **caller's own** places. Query: `page` (default `1`), `limit` (default `20`, max `100`), `perspective?` (`shared`/`partnerA`/`partnerB`). Returns `{ data: Place[], meta: { page, limit, total, totalPages } }`. Each place includes nested `checklist`, `foodList`, `photos`. |
+| GET | `/places` | optional | Paginated list. **Authenticated:** the caller's own places (any privacy). **Anonymous:** `public` places across all users. Query: `page` (default `1`), `limit` (default `20`, max `100`), `perspective?` (`shared`/`partnerA`/`partnerB`). Returns `{ data: Place[], meta: { page, limit, total, totalPages } }`. Each place includes nested `checklist`, `foodList`, `photos`. |
 | GET | `/places/stats` | ✅ | Summary of the caller's places: `{ perspective: { shared, partnerA, partnerB }, region: [{ region, count }] }`. |
-| GET | `/places/:id` | — | Same nested shape as the list endpoint's items. Public — not scoped to a user. |
-| POST | `/places` | ✅ | `{ name, lat, lng, region?, visitedAt?, coverPhotoUrl?, notes?, perspective? }`. Owner is taken from the token. |
+| GET | `/places/:id` | optional | Same nested shape as the list endpoint's items. Gated by the place's `privacy` field (see below) — token only needed to view your own `private` place. |
+| POST | `/places` | ✅ | `{ name, lat, lng, region?, visitedAt?, coverPhotoUrl?, notes?, perspective?, privacy? }`. Owner is taken from the token; `privacy` defaults to `private`. |
 | PATCH | `/places/:id` | ✅ | Partial update of the same fields. Caller must own the place (`403` otherwise). |
 | DELETE | `/places/:id` | ✅ | Caller must own the place (`403` otherwise). Cascades to the place's checklist items, food items, and photos. |
 
+### Place privacy
+
+`Place.privacy` is `"public"` or `"private"`, defaulting to `"private"`. It governs `GET /places/:id` and the nested `GET` endpoints below:
+
+- `public`: anyone can view it, with or without a token.
+- `private`: only the owner can view it. Everyone else — including anonymous callers — gets `404 Not Found`, identical to the place not existing (this is deliberate: existence of a private place is not revealed to non-owners).
+
+`GET /places` (the list) and `GET /places/stats` are unaffected — they're always scoped to the caller's own places regardless of `privacy`.
+
 ### Checklist items, food items, photos
 
-Each is scoped to a place for creation/listing, and addressed directly by id for updates/deletes. Listing stays public; creating/updating/deleting requires auth and ownership of the parent place (`403` if the place belongs to another user):
+Each is scoped to a place for creation/listing, and addressed directly by id for updates/deletes. Listing is gated by the parent place's `privacy` the same way as `GET /places/:id`; creating/updating/deleting requires auth and ownership of the parent place (`403` if the place belongs to another user):
 
-| Resource | List (public) | Create (auth) | Update / Delete (auth) |
+| Resource | List (privacy-gated) | Create (auth) | Update / Delete (auth) |
 |---|---|---|---|
 | Checklist item | `GET /places/:placeId/checklist-items` | `POST /places/:placeId/checklist-items` | `PATCH`/`DELETE /checklist-items/:id` |
 | Food item | `GET /places/:placeId/food-items` | `POST /places/:placeId/food-items` | `PATCH`/`DELETE /food-items/:id` |
@@ -98,7 +107,9 @@ See [`prisma/schema.prisma`](prisma/schema.prisma). Field names (`lat`/`lng`, `v
 
 ## Authentication
 
-`AuthModule` provides register/login/`me` with JWT access tokens (`JwtAuthGuard` + `@CurrentUser()` decorator). `Place` has a required `userId` owner; writes to a place (and to its checklist items/food items/photos) require the caller to own it, enforced by `PlacesService.assertOwner()` (throws `403` on mismatch, `404` if the place doesn't exist). `GET /places` is scoped to the caller's own places; `GET /places/:id` and the nested list endpoints stay public and unscoped by design (shareable by id, no ownership check).
+`AuthModule` provides register/login/`me` with JWT access tokens (`JwtAuthGuard` + `@CurrentUser()` decorator). `Place` has a required `userId` owner; writes to a place (and to its checklist items/food items/photos) require the caller to own it, enforced by `PlacesService.assertOwner()` (throws `403` on mismatch, `404` if the place doesn't exist).
+
+Read access (`GET /places`, `GET /places/:id`, and the nested list endpoints) uses `OptionalJwtAuthGuard` instead of `JwtAuthGuard`: it decodes a Bearer token if one is sent but never rejects the request for a missing/invalid one, so anonymous callers can still reach these endpoints. `GET /places` branches on whether a token was resolved — authenticated callers get their own places (`PlacesService.findAllForUser()` filters by `userId`), anonymous callers get `public` places across all users (filters by `privacy: 'public'` instead). `GET /places/:id` and the nested list endpoints instead go through `PlacesService.findOneForViewer()`, which applies the place's `privacy` field directly — `public` places are returned to anyone; `private` places only to their owner, `404` otherwise (same error as a nonexistent place, so privacy isn't leaked by status code).
 
 ## Deployment (Vercel)
 

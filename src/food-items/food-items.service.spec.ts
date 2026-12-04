@@ -17,7 +17,7 @@ const OWNER_ID = 'user-1';
 describe('FoodItemsService', () => {
   let service: FoodItemsService;
   let foodItem: MockFoodItemDelegate;
-  let placesService: { findOne: jest.Mock; assertOwner: jest.Mock };
+  let placesService: { findOne: jest.Mock; findOneForViewer: jest.Mock; assertOwner: jest.Mock };
 
   beforeEach(async () => {
     foodItem = {
@@ -27,7 +27,7 @@ describe('FoodItemsService', () => {
       update: jest.fn(),
       delete: jest.fn(),
     };
-    placesService = { findOne: jest.fn(), assertOwner: jest.fn() };
+    placesService = { findOne: jest.fn(), findOneForViewer: jest.fn(), assertOwner: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -114,7 +114,7 @@ describe('FoodItemsService', () => {
   });
 
   it('throws NotFoundException when the place does not exist on findAllForPlace', async () => {
-    placesService.findOne.mockRejectedValue(new NotFoundException('Place #1 not found'));
+    placesService.findOneForViewer.mockRejectedValue(new NotFoundException('Place #1 not found'));
 
     await expect(service.findAllForPlace('1')).rejects.toThrow(NotFoundException);
     expect(foodItem.findMany).not.toHaveBeenCalled();

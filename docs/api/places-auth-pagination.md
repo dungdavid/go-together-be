@@ -6,8 +6,8 @@ Date: 2026-11-30
 ## Summary of changes
 
 1. All `/places` write endpoints (`POST`, `PATCH`, `DELETE`) now require a Bearer JWT.
-2. `GET /places` (list) requires a Bearer JWT, only returns the caller's own places, and is now **paginated**.
-3. `GET /places/:id` and all nested `GET` endpoints stay **public** (no token required).
+2. `GET /places` (list) is now **paginated**. Auth is optional: with a valid token it returns the caller's own places (any privacy); without one, it returns `public` places across **all** users.
+3. Every `Place` now has a `privacy` field: `"public"` or `"private"` (**default `"private"`**). `GET /places/:id` and nested `GET` endpoints don't require a token, but a `private` place is only visible to its owner — everyone else (including anonymous callers) gets `404 Not Found`, same as if the place didn't exist. If a token is sent and belongs to the owner, it's honored; no token still works for `public` places.
 4. Nested write endpoints (create checklist item / food item / photo, and their update/delete) require a Bearer JWT and the caller must own the parent place.
 5. Attempting to write to a place you don't own returns `403 Forbidden`.
 
@@ -21,9 +21,12 @@ Authorization: Bearer <accessToken>
 
 ## Places
 
-### `GET /places` — list current user's places (paginated)
+### `GET /places` — list places (paginated)
 
-**Auth:** required.
+**Auth:** optional.
+
+- **With** a valid `Authorization: Bearer <accessToken>`: returns the caller's own places — any `privacy` value, same as before.
+- **Without** a token (or with an invalid/expired one): returns `public` places **across all users** — a "browse" view for anonymous visitors. Your own `private` places never appear here unless you're authenticated as their owner.
 
 **Query params:**
 
@@ -51,6 +54,7 @@ Example: `GET /places?page=2&limit=20&perspective=shared`
       "coverPhotoUrl": "https://picsum.photos/seed/sapa/800/600",
       "notes": "...",
       "perspective": "shared",
+      "privacy": "private",
       "createdAt": "2026-11-20T08:00:00.000Z",
       "updatedAt": "2026-11-20T08:00:00.000Z",
       "checklist": [ { "id": "...", "placeId": "sa-pa", "label": "...", "done": true, "createdAt": "...", "updatedAt": "..." } ],
@@ -69,17 +73,17 @@ Example: `GET /places?page=2&limit=20&perspective=shared`
 
 > **Breaking change:** this endpoint currently returns a bare array (`Place[]`). It will return the `{ data, meta }` envelope above instead. Frontend code that does `response` or `response.map(...)` directly on the list must switch to `response.data.map(...)`.
 
-**Errors:** `401 Unauthorized` if the token is missing/invalid.
+**Errors:** none specific to auth — an invalid/expired token is treated as "no token" (falls back to the public, all-users view) rather than rejected.
 
 ---
 
 ### `GET /places/:id` — get one place
 
-**Auth:** none (public, unchanged).
+**Auth:** optional. Send `Authorization: Bearer <accessToken>` if you have one (needed to view your own `private` places); omit it to view `public` places anonymously.
 
-**Response `200`:** same `Place` shape as one item of `data[]` above (now includes `userId`).
+**Response `200`:** same `Place` shape as one item of `data[]` above (now includes `userId` and `privacy`).
 
-**Errors:** `404 Not Found` if the place doesn't exist.
+**Errors:** `404 Not Found` if the place doesn't exist **or** if it's `privacy: "private"` and the caller isn't its owner (the two cases are indistinguishable by design — a private place looks identical to a nonexistent one to anyone but its owner).
 
 ---
 
@@ -126,7 +130,8 @@ Example: `GET /places?page=2&limit=20&perspective=shared`
   "visitedAt": "ISO8601 string?",
   "coverPhotoUrl": "string?",
   "notes": "string?",
-  "perspective": "shared | partnerA | partnerB (optional, default shared)"
+  "perspective": "shared | partnerA | partnerB (optional, default shared)",
+  "privacy": "public | private (optional, default private)"
 }
 ```
 
@@ -166,7 +171,8 @@ Pattern is identical for the three resources: `checklist-items`, `food-items`, `
 
 `GET /places/:placeId/checklist-items` · `GET /places/:placeId/food-items` · `GET /places/:placeId/photos`
 
-- **Auth:** none (public, unchanged). Response shape unchanged (plain array, **not** paginated).
+- **Auth:** optional, same as `GET /places/:id` — needed only to view items of your own `private` place. Response shape unchanged (plain array, **not** paginated).
+- **Errors (new):** `404` if `:placeId` doesn't exist, **or** if it's `private` and the caller isn't its owner.
 
 `POST /places/:placeId/checklist-items` · `POST /places/:placeId/food-items` · `POST /places/:placeId/photos`
 
@@ -203,4 +209,6 @@ Pattern is identical for the three resources: `checklist-items`, `food-items`, `
 - [ ] Update the places-list call to read `response.data` (array) and `response.meta` (pagination), instead of treating the response as a bare array.
 - [ ] Add pagination UI/state (`page`, `limit`) if the places list is expected to grow past one page.
 - [ ] Handle `403` distinctly from `404`/`401` where useful (e.g. "not your place" vs "not logged in" vs "doesn't exist").
-- [ ] Nested `GET` (list checklist/food/photos for a place) and `GET /places/:id` remain public — no token needed for those two.
+- [ ] Send the token (if available) on `GET /places/:id` and nested `GET`s too, not just writes — it's what lets an owner view their own `private` places. Omitting it still works for `public` places.
+- [ ] Add a privacy toggle (public/private) to the place create/edit form; default to `private` if the user doesn't pick one.
+- [ ] A `404` from `GET /places/:id` now also means "this place is private and you're not the owner" — don't assume it only means "doesn't exist".

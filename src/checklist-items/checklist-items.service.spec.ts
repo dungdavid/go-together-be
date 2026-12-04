@@ -17,7 +17,7 @@ const OWNER_ID = 'user-1';
 describe('ChecklistItemsService', () => {
   let service: ChecklistItemsService;
   let checklistItem: MockChecklistItemDelegate;
-  let placesService: { findOne: jest.Mock; assertOwner: jest.Mock };
+  let placesService: { findOne: jest.Mock; findOneForViewer: jest.Mock; assertOwner: jest.Mock };
 
   beforeEach(async () => {
     checklistItem = {
@@ -27,7 +27,7 @@ describe('ChecklistItemsService', () => {
       update: jest.fn(),
       delete: jest.fn(),
     };
-    placesService = { findOne: jest.fn(), assertOwner: jest.fn() };
+    placesService = { findOne: jest.fn(), findOneForViewer: jest.fn(), assertOwner: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -108,10 +108,21 @@ describe('ChecklistItemsService', () => {
   });
 
   it('throws NotFoundException when the place does not exist on findAllForPlace', async () => {
-    placesService.findOne.mockRejectedValue(new NotFoundException('Place #1 not found'));
+    placesService.findOneForViewer.mockRejectedValue(new NotFoundException('Place #1 not found'));
 
     await expect(service.findAllForPlace('1')).rejects.toThrow(NotFoundException);
     expect(checklistItem.findMany).not.toHaveBeenCalled();
+  });
+
+  it('returns checklist items for a place visible to the viewer', async () => {
+    placesService.findOneForViewer.mockResolvedValue({ id: '1' });
+    const items = [{ id: 'c1', placeId: '1', label: 'Buy ticket', done: false, createdAt: new Date(), updatedAt: new Date() }];
+    checklistItem.findMany.mockResolvedValue(items);
+
+    const result = await service.findAllForPlace('1', 'viewer-1');
+
+    expect(placesService.findOneForViewer).toHaveBeenCalledWith('1', 'viewer-1');
+    expect(result).toEqual(items);
   });
 
   it('removes a checklist item after verifying ownership', async () => {

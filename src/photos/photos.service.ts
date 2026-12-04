@@ -17,8 +17,8 @@ export class PhotosService {
     return this.prisma.photo.create({ data: { placeId, url: dto.url, caption: dto.caption } });
   }
 
-  async findAllForPlace(placeId: string): Promise<Photo[]> {
-    await this.placesService.findOne(placeId);
+  async findAllForPlace(placeId: string, viewerId?: string): Promise<Photo[]> {
+    await this.placesService.findOneForViewer(placeId, viewerId);
     return this.prisma.photo.findMany({ where: { placeId } });
   }
 

@@ -30,6 +30,7 @@ function buildPlace(overrides: Partial<Record<string, unknown>> = {}) {
     coverPhotoUrl: null,
     notes: null,
     perspective: 'shared',
+    privacy: 'private',
     createdAt: new Date(),
     updatedAt: new Date(),
     ...emptyRelations,
@@ -121,6 +122,37 @@ describe('PlacesService', () => {
       });
       expect(result.meta).toEqual({ page: 2, limit: 20, total: 45, totalPages: 3 });
     });
+
+    it('falls back to public places across all users when there is no viewer', async () => {
+      const publicPlace = buildPlace({ privacy: 'public' });
+      place.findMany.mockResolvedValue([publicPlace]);
+      place.count.mockResolvedValue(1);
+
+      const result = await service.findAllForUser(undefined, {});
+
+      expect(place.findMany).toHaveBeenCalledWith({
+        where: { privacy: 'public' },
+        skip: 0,
+        take: 20,
+        ...placeWithRelationsArgs,
+      });
+      expect(place.count).toHaveBeenCalledWith({ where: { privacy: 'public' } });
+      expect(result.data).toEqual([publicPlace]);
+    });
+
+    it('combines the public-only filter with perspective when there is no viewer', async () => {
+      place.findMany.mockResolvedValue([]);
+      place.count.mockResolvedValue(0);
+
+      await service.findAllForUser(undefined, { perspective: 'shared' });
+
+      expect(place.findMany).toHaveBeenCalledWith({
+        where: { privacy: 'public', perspective: 'shared' },
+        skip: 0,
+        take: 20,
+        ...placeWithRelationsArgs,
+      });
+    });
   });
 
   describe('getStats', () => {
@@ -162,6 +194,36 @@ describe('PlacesService', () => {
       place.findUnique.mockResolvedValue(null);
 
       await expect(service.assertOwner('missing', OWNER_ID)).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('findOneForViewer', () => {
+    it('returns a public place to anyone, including anonymous viewers', async () => {
+      const existing = buildPlace({ privacy: 'public' });
+      place.findUnique.mockResolvedValue(existing);
+
+      await expect(service.findOneForViewer('1', undefined)).resolves.toEqual(existing);
+      await expect(service.findOneForViewer('1', OTHER_USER_ID)).resolves.toEqual(existing);
+    });
+
+    it('returns a private place to its owner', async () => {
+      const existing = buildPlace({ privacy: 'private' });
+      place.findUnique.mockResolvedValue(existing);
+
+      await expect(service.findOneForViewer('1', OWNER_ID)).resolves.toEqual(existing);
+    });
+
+    it('throws NotFoundException for a private place viewed by a non-owner or anonymous viewer', async () => {
+      place.findUnique.mockResolvedValue(buildPlace({ privacy: 'private' }));
+
+      await expect(service.findOneForViewer('1', OTHER_USER_ID)).rejects.toThrow(NotFoundException);
+      await expect(service.findOneForViewer('1', undefined)).rejects.toThrow(NotFoundException);
+    });
+
+    it('throws NotFoundException when the place does not exist', async () => {
+      place.findUnique.mockResolvedValue(null);
+
+      await expect(service.findOneForViewer('missing', OWNER_ID)).rejects.toThrow(NotFoundException);
     });
   });
 

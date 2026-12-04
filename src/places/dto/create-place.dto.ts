@@ -1,5 +1,5 @@
 import { IsEnum, IsISO8601, IsLatitude, IsLongitude, IsNotEmpty, IsOptional, IsString } from 'class-validator';
-import { Perspective } from '@prisma/client';
+import { Perspective, Privacy } from '@prisma/client';
 
 export class CreatePlaceDto {
   @IsString()
@@ -26,9 +26,17 @@ export class CreatePlaceDto {
 
   @IsOptional()
   @IsString()
+  coverPhotoPosition?: string;
+
+  @IsOptional()
+  @IsString()
   notes?: string;
 
   @IsOptional()
   @IsEnum(Perspective)
   perspective?: Perspective;
+
+  @IsOptional()
+  @IsEnum(Privacy)
+  privacy?: Privacy;
 }
