@@ -9,6 +9,7 @@ import { FoodItemsModule } from './food-items/food-items.module';
 import { PhotosModule } from './photos/photos.module';
 import { RequestLogModule } from './request-log/request-log.module';
 import { AuthModule } from './auth/auth.module';
+import { PartnersModule } from './partners/partners.module';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { AuthModule } from './auth/auth.module';
     PrismaModule,
     RequestLogModule,
     AuthModule,
+    PartnersModule,
     PlacesModule,
     ChecklistItemsModule,
     FoodItemsModule,

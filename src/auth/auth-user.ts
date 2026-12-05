@@ -5,7 +5,6 @@ export interface AuthUser {
   username: string;
   displayName: string;
   maritalStatus: MaritalStatus | null;
-  partnerId: string | null;
 }
 
 export function toAuthUser(user: User): AuthUser {
@@ -14,6 +13,5 @@ export function toAuthUser(user: User): AuthUser {
     username: user.username,
     displayName: user.displayName,
     maritalStatus: user.maritalStatus,
-    partnerId: user.partnerId,
   };
 }

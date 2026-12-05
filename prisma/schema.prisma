@@ -87,12 +87,23 @@ model User {
   passwordHash  String
   displayName   String
   maritalStatus MaritalStatus?
-  partnerId     String?
-  partner       User?          @relation("UserPartner", fields: [partnerId], references: [id], onDelete: SetNull)
-  partneredBy   User[]         @relation("UserPartner")
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
   places        Place[]
+  partners      UserPartner[]  @relation("UserPartners")
+  partnerOf     UserPartner[]  @relation("PartneredByUsers")
+}
+
+model UserPartner {
+  id        String   @id @default(uuid())
+  userId    String
+  partnerId String
+  user      User     @relation("UserPartners", fields: [userId], references: [id], onDelete: Cascade)
+  partner   User     @relation("PartneredByUsers", fields: [partnerId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, partnerId])
+  @@index([partnerId])
 }
 
 model RequestLog {

@@ -23,8 +23,4 @@ export class RegisterDto {
   @IsOptional()
   @IsEnum(MaritalStatus)
   maritalStatus?: MaritalStatus;
-
-  @IsOptional()
-  @IsString()
-  partnerId?: string;
 }

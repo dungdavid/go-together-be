@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../prisma/prisma.service';
@@ -31,13 +31,6 @@ export class AuthService {
       throw new ConflictException('Tên đăng nhập đã được sử dụng');
     }
 
-    if (dto.partnerId) {
-      const partner = await this.prisma.user.findUnique({ where: { id: dto.partnerId } });
-      if (!partner) {
-        throw new NotFoundException('Partner không tồn tại');
-      }
-    }
-
     const passwordHash = await bcrypt.hash(dto.password, SALT_ROUNDS);
     const user = await this.prisma.user.create({
       data: {
@@ -45,7 +38,6 @@ export class AuthService {
         passwordHash,
         displayName: dto.displayName,
         maritalStatus: dto.maritalStatus,
-        partnerId: dto.partnerId,
       },
     });
 

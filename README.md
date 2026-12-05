@@ -58,10 +58,20 @@ CORS is open and there is no rate limiting — both deliberate for this phase. E
 
 | Method | Path | Body | Notes |
 |---|---|---|---|
-| POST | `/auth/register` | `{ username, displayName, password, maritalStatus?, partnerId? }` | `maritalStatus` is `single`/`in_relationship`/`married`. `partnerId` must reference an existing user's `id` (`404` if not). Both optional. Returns `{ accessToken, user }`. |
+| POST | `/auth/register` | `{ username, displayName, password, maritalStatus? }` | `maritalStatus` is `single`/`in_relationship`/`married`, optional. Returns `{ accessToken, user }`. |
 | POST | `/auth/login` | `{ username, password }` | Returns `{ accessToken, user }`. |
 | GET | `/auth/me` | — | Requires `Authorization: Bearer <accessToken>`. |
 | GET | `/auth/check-username?username=` | — | `{ available: boolean }`. |
+
+### Partners
+
+A user can link to any number of other users as "partners" — a one-directional, many-to-many relationship (`UserPartner` join table). Adding A → B does not automatically add B → A.
+
+| Method | Path | Body | Auth | Notes |
+|---|---|---|---|---|
+| GET | `/users/me/partners` | — | ✅ | List of the caller's partners: `[{ id, username, displayName }]`. |
+| POST | `/users/me/partners` | `{ partnerId }` | ✅ | Adds a partner. `400` if `partnerId` is your own id, `404` if it doesn't reference an existing user, `409` if already added. |
+| DELETE | `/users/me/partners/:partnerId` | — | ✅ | Removes a partner link. `404` if it doesn't exist. |
 
 ### Places
 

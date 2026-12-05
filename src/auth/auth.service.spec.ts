@@ -1,4 +1,4 @@
-import { ConflictException, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, UnauthorizedException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import * as bcrypt from 'bcryptjs';
 import { AuthService } from './auth.service';
@@ -56,7 +56,6 @@ describe('AuthService', () => {
         displayName: 'Dung',
         passwordHash: 'hashed-password',
         maritalStatus: null,
-        partnerId: null,
         createdAt: new Date(),
         updatedAt: new Date(),
       };
@@ -75,17 +74,16 @@ describe('AuthService', () => {
           passwordHash: 'hashed-password',
           displayName: 'Dung',
           maritalStatus: undefined,
-          partnerId: undefined,
         },
       });
       expect(result).toEqual({
         accessToken: 'signed-token',
-        user: { id: '1', username: 'dung', displayName: 'Dung', maritalStatus: null, partnerId: null },
+        user: { id: '1', username: 'dung', displayName: 'Dung', maritalStatus: null },
       });
     });
 
-    it('creates a user with maritalStatus and a valid partnerId', async () => {
-      user.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'partner-1' });
+    it('creates a user with maritalStatus', async () => {
+      user.findUnique.mockResolvedValue(null);
       (bcrypt.hash as jest.Mock).mockResolvedValue('hashed-password');
       const created = {
         id: '1',
@@ -93,7 +91,6 @@ describe('AuthService', () => {
         displayName: 'Dung',
         passwordHash: 'hashed-password',
         maritalStatus: 'married',
-        partnerId: 'partner-1',
         createdAt: new Date(),
         updatedAt: new Date(),
       };
@@ -104,7 +101,6 @@ describe('AuthService', () => {
         displayName: 'Dung',
         password: 'password123',
         maritalStatus: 'married',
-        partnerId: 'partner-1',
       });
 
       expect(user.create).toHaveBeenCalledWith({
@@ -113,7 +109,6 @@ describe('AuthService', () => {
           passwordHash: 'hashed-password',
           displayName: 'Dung',
           maritalStatus: 'married',
-          partnerId: 'partner-1',
         },
       });
       expect(result.user).toEqual({
@@ -121,22 +116,7 @@ describe('AuthService', () => {
         username: 'dung',
         displayName: 'Dung',
         maritalStatus: 'married',
-        partnerId: 'partner-1',
       });
-    });
-
-    it('throws NotFoundException when partnerId does not reference an existing user', async () => {
-      user.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
-
-      await expect(
-        service.register({
-          username: 'dung',
-          displayName: 'Dung',
-          password: 'password123',
-          partnerId: 'missing-partner',
-        }),
-      ).rejects.toThrow(NotFoundException);
-      expect(user.create).not.toHaveBeenCalled();
     });
   });
 
