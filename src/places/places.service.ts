@@ -5,7 +5,7 @@ import { CreatePlaceDto } from './dto/create-place.dto';
 import { UpdatePlaceDto } from './dto/update-place.dto';
 import { ListPlacesQueryDto } from './dto/list-places-query.dto';
 import { placeWithRelationsArgs, PlaceWithRelations } from './place-with-relations';
-import { PaginatedResult } from './paginated-result';
+import { PaginatedResult } from '../common/paginated-result';
 import { PlaceStats } from './place-stats';
 
 @Injectable()

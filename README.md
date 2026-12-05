@@ -63,6 +63,12 @@ CORS is open and there is no rate limiting — both deliberate for this phase. E
 | GET | `/auth/me` | — | Requires `Authorization: Bearer <accessToken>`. |
 | GET | `/auth/check-username?username=` | — | `{ available: boolean }`. |
 
+### Users
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| GET | `/users` | — | Public, paginated list of every user on the system. Query: `page` (default `1`), `limit` (default `20`, max `100`). Returns `{ data: [{ id, name, username, photoUrl }], meta: { page, limit, total, totalPages } }`. `name` is the user's `displayName`; `photoUrl` is currently always `null` (no upload flow yet). |
+
 ### Partners
 
 A user can link to any number of other users as "partners" — a one-directional, many-to-many relationship (`UserPartner` join table). Adding A → B does not automatically add B → A.

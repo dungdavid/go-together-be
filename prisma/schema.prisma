@@ -86,6 +86,7 @@ model User {
   username      String         @unique
   passwordHash  String
   displayName   String
+  photoUrl      String?
   maritalStatus MaritalStatus?
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt

@@ -10,6 +10,7 @@ import { PhotosModule } from './photos/photos.module';
 import { RequestLogModule } from './request-log/request-log.module';
 import { AuthModule } from './auth/auth.module';
 import { PartnersModule } from './partners/partners.module';
+import { UsersModule } from './users/users.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { PartnersModule } from './partners/partners.module';
     RequestLogModule,
     AuthModule,
     PartnersModule,
+    UsersModule,
     PlacesModule,
     ChecklistItemsModule,
     FoodItemsModule,
