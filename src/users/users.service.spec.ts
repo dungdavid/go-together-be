@@ -28,6 +28,7 @@ describe('UsersService', () => {
     const result = await service.findAll({});
 
     expect(user.findMany).toHaveBeenCalledWith({
+      where: {},
       select: { id: true, displayName: true, username: true, photoUrl: true },
       skip: 0,
       take: 20,
@@ -49,11 +50,30 @@ describe('UsersService', () => {
     const result = await service.findAll({ page: 2, limit: 20 });
 
     expect(user.findMany).toHaveBeenCalledWith({
+      where: {},
       select: { id: true, displayName: true, username: true, photoUrl: true },
       skip: 20,
       take: 20,
       orderBy: { createdAt: 'asc' },
     });
     expect(result.meta).toEqual({ page: 2, limit: 20, total: 45, totalPages: 3 });
+  });
+
+  it('filters by displayName/username (case-insensitive) when search is provided', async () => {
+    user.findMany.mockResolvedValue([]);
+    user.count.mockResolvedValue(0);
+
+    await service.findAll({ search: 'dung' });
+
+    const expectedWhere = {
+      OR: [
+        { displayName: { contains: 'dung', mode: 'insensitive' } },
+        { username: { contains: 'dung', mode: 'insensitive' } },
+      ],
+    };
+    expect(user.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expectedWhere }),
+    );
+    expect(user.count).toHaveBeenCalledWith({ where: expectedWhere });
   });
 });
